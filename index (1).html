@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MagFinances | Pro Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #f8fafc; }
+        .glass-card { background: rgba(255, 255, 255, 0.9); backdrop-filter: blur(10px); border: 1px solid rgba(226, 232, 240, 0.8); }
+        .custom-scroll::-webkit-scrollbar { width: 6px; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 10px; }
+    </style>
+</head>
+<body class="antialiased text-slate-800">
+
+    <div class="min-h-screen pb-10">
+        <nav class="bg-white border-b border-slate-200 sticky top-0 z-40">
+            <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <div class="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center shadow-indigo-200 shadow-lg">
+                        <span class="text-white font-bold text-xl">M</span>
+                    </div>
+                    <span class="text-xl font-extrabold tracking-tight">Mag<span class="text-indigo-600">Finances</span></span>
+                </div>
+                <div class="flex gap-2">
+                    <button onclick="exportCSV()" class="hidden md:block px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition-all">Exportar</button>
+                    <button onclick="openModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2 rounded-xl text-sm font-bold shadow-lg shadow-indigo-100 transition-all active:scale-95">
+                        + Novo
+                    </button>
+                </div>
+            </div>
+        </nav>
+
+        <main class="max-w-6xl mx-auto px-4 mt-8">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+                <div class="lg:col-span-2 grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="glass-card p-6 rounded-3xl shadow-sm border-l-4 border-l-emerald-500">
+                        <p class="text-xs font-bold text-slate-400 uppercase tracking-widest">Entradas</p>
+                        <h2 id="display-income" class="text-2xl font-bold text-emerald-600 mt-1">R$ 0,00</h2>
+                    </div>
+                    <div class="glass-card p-6 rounded-3xl shadow-sm border-l-4 border-l-rose-500">
+                        <p class="text-xs font-bold text-slate-400 uppercase tracking-widest">Saídas</p>
+                        <h2 id="display-expense" class="text-2xl font-bold text-rose-600 mt-1">R$ 0,00</h2>
+                    </div>
+                    <div class="bg-slate-900 p-6 rounded-3xl shadow-xl border-l-4 border-l-indigo-400">
+                        <p class="text-xs font-bold text-slate-400 opacity-60 uppercase tracking-widest">Saldo</p>
+                        <h2 id="display-balance" class="text-2xl font-bold text-white mt-1">R$ 0,00</h2>
+                    </div>
+                </div>
+                <div class="glass-card p-4 rounded-3xl flex items-center justify-center">
+                    <canvas id="miniChart" style="max-height: 120px;"></canvas>
+                </div>
+            </div>
+
+            <div class="flex flex-col md:flex-row gap-4 mb-6 items-center justify-between">
+                <div class="relative w-full md:w-96">
+                    <input type="text" id="searchInput" onkeyup="render()" placeholder="Buscar por descrição..." class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 outline-none transition-all">
+                    <span class="absolute left-3 top-3 text-slate-400">🔍</span>
+                </div>
+                <div class="flex gap-2 w-full md:w-auto">
+                    <select id="filterType" onchange="render()" class="flex-1 md:w-40 p-2.5 rounded-xl border border-slate-200 outline-none text-sm font-medium">
+                        <option value="all">Todos os tipos</option>
+                        <option value="income">Entradas</option>
+                        <option value="expense">Saídas</option>
+                    </select>
+                    <button onclick="clearAll()" class="p-2.5 text-rose-500 hover:bg-rose-50 rounded-xl transition-all" title="Limpar tudo">🗑️</button>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-3xl shadow-sm border border-slate-200 overflow-hidden mb-12">
+                <div class="overflow-x-auto custom-scroll">
+                    <table class="w-full text-left">
+                        <thead class="bg-slate-50 text-slate-500 text-xs uppercase font-bold tracking-wider">
+                            <tr>
+                                <th class="px-6 py-4">Status</th>
+                                <th class="px-6 py-4">Descrição</th>
+                                <th class="px-6 py-4">Valor</th>
+                                <th class="px-6 py-4">Data</th>
+                                <th class="px-6 py-4 text-right">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="table-body" class="divide-y divide-slate-100">
+                            </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="flex flex-col items-center justify-center py-8 border-t border-slate-200 gap-4">
+                <p class="text-slate-500 text-sm font-medium">Gostou da ferramenta? Considere nos apoiar!</p>
+                <a href="https://mpago.la/2muLqLn" target="_blank" rel="noopener noreferrer" 
+                   class="flex items-center gap-3 bg-white hover:bg-slate-50 text-indigo-600 border-2 border-indigo-600 px-8 py-3 rounded-2xl font-bold transition-all hover:shadow-xl hover:shadow-indigo-100 active:scale-95 group">
+                   <span class="text-xl">💙</span>
+                   Apoiar via Mercado Pago
+                   <svg class="w-4 h-4 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
+                </a>
+                <p class="text-[10px] text-slate-400 uppercase tracking-widest font-bold">MagFinances © 2024</p>
+            </div>
+        </main>
+    </div>
+
+    <div id="modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-3xl shadow-2xl overflow-hidden transform transition-all scale-95 opacity-0" id="modalContent">
+            <div class="p-6 border-b border-slate-100 flex justify-between items-center">
+                <h3 id="modal-title" class="text-xl font-bold text-slate-800">Nova Transação</h3>
+                <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600">✕</button>
+            </div>
+            <form id="finance-form" class="p-6 space-y-4">
+                <input type="hidden" id="edit-id">
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Descrição</label>
+                    <input type="text" id="desc" required class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Valor (R$)</label>
+                        <input type="number" step="0.01" id="amount" required class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Data</label>
+                        <input type="date" id="date" required class="w-full px-4 py-3 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <label class="cursor-pointer">
+                        <input type="radio" name="type" value="income" checked class="hidden peer">
+                        <div class="p-3 text-center rounded-xl border border-slate-200 peer-checked:bg-emerald-50 peer-checked:border-emerald-500 peer-checked:text-emerald-600 font-bold transition-all">Entrada</div>
+                    </label>
+                    <label class="cursor-pointer">
+                        <input type="radio" name="type" value="expense" class="hidden peer">
+                        <div class="p-3 text-center rounded-xl border border-slate-200 peer-checked:bg-rose-50 peer-checked:border-rose-500 peer-checked:text-rose-600 font-bold transition-all">Saída</div>
+                    </label>
+                </div>
+                <button type="submit" class="w-full py-4 bg-indigo-600 text-white font-bold rounded-xl hover:bg-indigo-700 shadow-lg shadow-indigo-100 transition-all mt-4">Confirmar Registro</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        let transactions = JSON.parse(localStorage.getItem('magfinances_v2')) || [];
+        let myChart = null;
+
+        function openModal(id = null) {
+            const modal = document.getElementById('modal');
+            const content = document.getElementById('modalContent');
+            modal.classList.remove('hidden');
+            setTimeout(() => { content.classList.replace('opacity-0', 'opacity-100'); content.classList.replace('scale-95', 'scale-100'); }, 10);
+            
+            if(id) {
+                const t = transactions.find(x => x.id === id);
+                document.getElementById('modal-title').innerText = "Editar Registro";
+                document.getElementById('edit-id').value = t.id;
+                document.getElementById('desc').value = t.desc;
+                document.getElementById('amount').value = t.amount;
+                document.getElementById('date').value = t.date;
+                document.querySelector(`input[name="type"][value="${t.type}"]`).checked = true;
+            } else {
+                document.getElementById('finance-form').reset();
+                document.getElementById('edit-id').value = '';
+                document.getElementById('date').valueAsDate = new Date();
+                document.getElementById('modal-title').innerText = "Nova Transação";
+            }
+        }
+
+        function closeModal() {
+            const content = document.getElementById('modalContent');
+            content.classList.replace('opacity-100', 'opacity-0');
+            content.classList.replace('scale-100', 'scale-95');
+            setTimeout(() => { document.getElementById('modal').classList.add('hidden'); }, 200);
+        }
+
+        document.getElementById('finance-form').onsubmit = (e) => {
+            e.preventDefault();
+            const id = document.getElementById('edit-id').value;
+            const newT = {
+                id: id ? Number(id) : Date.now(),
+                desc: document.getElementById('desc').value,
+                amount: parseFloat(document.getElementById('amount').value),
+                date: document.getElementById('date').value,
+                type: document.querySelector('input[name="type"]:checked').value
+            };
+
+            if(id) transactions = transactions.map(t => t.id == id ? newT : t);
+            else transactions.push(newT);
+
+            saveAndRender();
+            closeModal();
+        };
+
+        function deleteItem(id) {
+            if(confirm('Excluir permanentemente?')) {
+                transactions = transactions.filter(t => t.id !== id);
+                saveAndRender();
+            }
+        }
+
+        function clearAll() {
+            if(confirm('Limpar TODOS os dados do MagFinances?')) {
+                transactions = [];
+                saveAndRender();
+            }
+        }
+
+        function saveAndRender() {
+            localStorage.setItem('magfinances_v2', JSON.stringify(transactions));
+            render();
+            updateChart();
+        }
+
+        function exportCSV() {
+            let csv = "Descrição,Valor,Tipo,Data\n";
+            transactions.forEach(t => {
+                csv += `${t.desc},${t.amount},${t.type === 'income' ? 'Entrada' : 'Saída'},${t.date}\n`;
+            });
+            const blob = new Blob([csv], { type: 'text/csv' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.setAttribute('href', url);
+            a.setAttribute('download', 'financas_magfinances.csv');
+            a.click();
+        }
+
+        function updateChart() {
+            const inc = transactions.filter(t => t.type === 'income').reduce((a, b) => a + b.amount, 0);
+            const exp = transactions.filter(t => t.type === 'expense').reduce((a, b) => a + b.amount, 0);
+            
+            const ctx = document.getElementById('miniChart').getContext('2d');
+            if(myChart) myChart.destroy();
+            myChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Entradas', 'Saídas'],
+                    datasets: [{
+                        data: [inc, exp],
+                        backgroundColor: ['#10b981', '#f43f5e'],
+                        borderWidth: 0,
+                        cutout: '70%'
+                    }]
+                },
+                options: { plugins: { legend: { display: false } } }
+            });
+        }
+
+        function render() {
+            const tbody = document.getElementById('table-body');
+            const search = document.getElementById('searchInput').value.toLowerCase();
+            const filter = document.getElementById('filterType').value;
+            
+            let inc = 0, exp = 0;
+            tbody.innerHTML = '';
+
+            const filtered = transactions.filter(t => {
+                const matchSearch = t.desc.toLowerCase().includes(search);
+                const matchType = filter === 'all' || t.type === filter;
+                return matchSearch && matchType;
+            }).sort((a,b) => new Date(b.date) - new Date(a.date));
+
+            filtered.forEach(t => {
+                const isInc = t.type === 'income';
+                isInc ? inc += t.amount : exp += t.amount;
+
+                tbody.innerHTML += `
+                    <tr class="hover:bg-slate-50 transition-colors">
+                        <td class="px-6 py-4">
+                            <span class="w-2 h-2 rounded-full inline-block ${isInc ? 'bg-emerald-500' : 'bg-rose-500'}"></span>
+                        </td>
+                        <td class="px-6 py-4 font-semibold text-slate-700">${t.desc}</td>
+                        <td class="px-6 py-4 font-bold ${isInc ? 'text-emerald-600' : 'text-rose-600'}">
+                            R$ ${t.amount.toLocaleString('pt-BR', {minimumFractionDigits: 2})}
+                        </td>
+                        <td class="px-6 py-4 text-slate-400 text-sm">${t.date.split('-').reverse().join('/')}</td>
+                        <td class="px-6 py-4 text-right">
+                            <button onclick="openModal(${t.id})" class="text-indigo-600 hover:bg-indigo-50 px-2 py-1 rounded-lg font-bold text-xs uppercase tracking-tighter">Editar</button>
+                            <button onclick="deleteItem(${t.id})" class="text-rose-400 hover:text-rose-600 px-2 py-1 font-bold text-xs">Excluir</button>
+                        </td>
+                    </tr>
+                `;
+            });
+
+            const fmt = (v) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+            const totalInc = transactions.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0);
+            const totalExp = transactions.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+
+            document.getElementById('display-income').innerText = fmt(totalInc);
+            document.getElementById('display-expense').innerText = fmt(totalExp);
+            document.getElementById('display-balance').innerText = fmt(totalInc - totalExp);
+        }
+
+        render();
+        updateChart();
+    </script>
+</body>
+</html>
